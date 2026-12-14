@@ -4,14 +4,11 @@
 #include "shop.glsl"
 #include "crossing.glsl"
 #include "river.glsl"
-#include "intro.glsl"
 vec3 scene(vec2 p){
  int s=shot();
  float u=progress(s),h=horizon(s,u);
  vec3 col=vec3(0);
- if(s>=10){
-  col=s==10?moonInWater(p,u):s==11?railOverRiver(p,u):expressWindow(p,u);
- }else if(s==0){
+ if(s==0){
   // 捷運車廂內看出去，前景向左流動
   float shift=rideTrack();
   vec2 q=windowFrame(p)+vec2(0.,2.*sin(1.4*T));
@@ -63,7 +60,7 @@ vec3 scene(vec2 p){
   col*=1.-.83*sm(1040,1340,q.y);
   float post=roomPoint(p,1.75).x-1095.;
   paint(black,band(post,37.));
-  col+=amber*mix(.55,.22,sm(35.96,38.81,SONG_TIME))*bell(q-vec2(1267.,725.),vec2(381,704));
+  col+=amber*mix(.55,.22,sm(22.26,26.28,SONG_TIME))*bell(q-vec2(1267.,725.),vec2(381,704));
   // 遠處暗窗把雨光隔開，留下逆光能照到水氣的區域。
   col*=vec3(1.)-vec3(.81,.78,.69)*bell(q-vec2(706.,441.),vec2(231.,347.));
  }else if(s==9){

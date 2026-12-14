@@ -28,7 +28,7 @@ int main(){
  for(int i=0;i<count;i++)fprintf(f,"%d,%.4f,%.4f,%.4f,%.4f,%.4f\n",i,i/30.,m[i],d[i],acc[i],peak[i]);
  fclose(f);
  auto mean=[](const vector<float>&v,int l,int r){float x=0;for(int i=l;i<r;i++)x+=v[i];return x/(r-l);};
- int cuts[]={0,ARCH_IN,EXPRESS_IN,GLASS_IN,VERSE_IN,TRAIN_IN,SHOP_IN,TWO_CUPS,GRIP_IN,CHORUS_IN,PORTRAIT_IN,EYE_IN,PUDDLE_IN,CROSSING_IN,HAND_IN,TURN_IN,RIVER_IN,OUTRO_IN,TRACK_END,MOVIE_END};
+ int cuts[]={0,TRAIN_IN,SHOP_IN,TWO_CUPS,GRIP_IN,CHORUS_IN,PORTRAIT_IN,EYE_IN,PUDDLE_IN,CROSSING_IN,HAND_IN,TURN_IN,RIVER_IN,MOVIE_END};
  puts("段落     平均亮度  白點%  格間變化   最大變化 @秒    二階差分");
  for(int i=1;i<int(sizeof(cuts)/sizeof(*cuts));i++){
   int l=cuts[i-1]+1,r=cuts[i];int j=max_element(d.begin()+l,d.begin()+r)-d.begin();
@@ -41,7 +41,7 @@ int main(){
   printf("混接 %04d %.3fs 最大格差 %.2f @%.2fs\n",e.cut,e.cut/30.,d[j],j/30.);
  }
  for(int i=1;i<count;i++){
-  bool planned=i==ARCH_IN||i==EXPRESS_IN||i==PORTRAIT_IN||i==PUDDLE_IN||i==TURN_IN||i==RIVER_IN;
+  bool planned=i==PORTRAIT_IN||i==PUDDLE_IN||i==TURN_IN||i==RIVER_IN;
   if(planned&&d[i]>18){
    printf("直切 %04d %.3fs 差 %.1f\n",i,i/30.,d[i]);jumps++;
   }else if(d[i]>18.f){
@@ -50,5 +50,5 @@ int main(){
  }
  for(int i=1;i<count;i++)if(d[i]<.032){printf("停留 %04d %.3fs\n",i,i/30.);stalls++;}
  printf("辨識到 %d 個直切，%d 個疑似停格，%d 個非預期突變，%d 個近黑格\n",jumps,stalls,sudden,dark);
- return jumps!=6||stalls!=0||sudden!=0||dark!=0;
+ return jumps!=4||stalls!=0||sudden!=0||dark!=0;
 }

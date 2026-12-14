@@ -163,8 +163,10 @@ vec3 splash(vec2 p,float scale,float seed){
  return mix(ice,peach,r.y)*(.6+r.x)*(.36*tiny+.029*mist+.62*flash)*rev(.4,1.,u);
 }
 // 從臉頰脫落的水珠落到水面。大水珠反彈，細沫沿各自的拋物線落回水中。
-void spray(inout vec3 col,vec2 q,float t){
- if(t<0.||t>.72||abs(q.x)>355.||abs(q.y)>225.)return;
+void firstImpact(inout vec3 col,vec2 p){
+ float t=max(0.,SONG_TIME-float(PUDDLE_IN)/30.);
+ vec2 q=p-vec2(560.-26.*t,1041.+22.*t);
+ if(t>.72||abs(q.x)>355.||abs(q.y)>225.)return;
  col+=ice*bell(q,vec2(42.,15.))*rev(0.,.185,t)*1.4;
  for(int j=0;j<20;j++){
   float index=float(j);
@@ -266,42 +268,8 @@ vec3 water(vec2 p,float h,int s,float u){
  }
  c+=ice*.057*band(d,1.);
  c+=(splash(p,1.,5.2)+splash(p,1.43,83.))*(s==7?.65:.79)*sm(0,96,d)*(.54+.37*pc.hit+.53*pc.beat);
- if(s==7){
-  float time=max(0.,SONG_TIME-float(PUDDLE_IN)/30.);
-  spray(c,p-vec2(560.-26.*time,1041.+22.*time),time);
- }
+ if(s==7)firstImpact(c,p);
  return c;
-}
-// 空鏡中的倒影。攝影機俯看近水面，雨圈沿水面擴散並折彎月牙與橋燈。
-vec3 introWater(vec2 p,float u){
- vec2 w=(p-vec2(540.,1100.))*vec2(1.,1.58);
- w=w*(1.-.114*smoothP(sat(u)))/(1.+w.y*.000116);
- vec2 rings=wave(w,251.,.81,12.)+.7*wave(w+vec2(216,37),393.,.59,87.);
- float sheen=0.;
- for(int i=0;i<2;i++){
-  float t=SONG_TIME-(i==0?.4917:2.5167);
-  if(t<0.)continue;
-  vec2 v=w-(i==0?vec2(-90.,102.):vec2(238.,-455.));
-  float l=length(v);
-  float phase=l-432.*sqrt(t+.002);
-  float packet=exp2(-sq(phase/78.))*rev(.22,2.61,t);
-  float theta=phase*(.117-.014*t);
-  float d=sin(theta);
-  rings+=v/max(1.,l)*d*packet*2.06;
-  sheen+=packet*(.64*pow(max(.0,cos(theta)),6.)+.19*d);
- }
- float a=noise(w*vec2(.008,.087)+vec2(T*.64,T*1.46))-.5;
- float b=fbm(w*vec2(.0048,.045)+vec2(.46*T,-T*.51))-.5;
- vec2 bend=vec2(a*11.+b*21.,a*36.+b*54.)+rings*27.;
- vec2 q=p+bend;
- float blur=1.12+5.9*sm(410.,914.,abs(p.y-1065.))+9.*rev(.03,.57,T);
- vec3 col=focus(q,blur)*(.73+.29*b+.22*a);
- col*=1.-.20*rings.y;
- col+=ice*(.085*sat(rings.x)+.101*sheen)+teal*.045*sheen;
- col+=splash(p,1.51,17.)*.47;
- spray(col,w*vec2(1.,.702)+vec2(90.,-71.604),SONG_TIME-.4917);
- spray(col,(w+vec2(-238.,455.))*vec2(1.,.702),SONG_TIME-2.5167);
- return col;
 }
 void metro(inout vec3 col,vec2 p,float u){
  vec2 q=windowFrame(p);
@@ -334,10 +302,7 @@ void main(){
  int s=shot();float u=progress(s),h=horizon(s,u);
  vec2 p=vec2(xy)+J;
  vec3 col;
- if(s==10)col=introWater(p,u);
- else if(s==11)col=focus(p,1.+4.9*sm(1430.,1888.,p.y)+4.8*rev(.0,.19,u));
- else if(s==12)col=focus(p,.84+3.6*sm(221.,795.,abs(p.y-926.))+8.9*sm(.84,1.09,u));
- else if(s==0||s==3||s==4)col=windowRain(p,u,s);
+ if(s==0||s==3||s==4)col=windowRain(p,u,s);
  else if(p.y>h)col=water(p,h,s,u);
  else if(s==6||s==8)col=focus(p,lensCircle(s,u));
  else col=sampleWorld(p);
@@ -347,8 +312,7 @@ void main(){
   if(s==2)passingCab(col,p,h);
   vec3 illumination=atmosphere(col,p,s,u,h);
   vec3 farRain=rainfall(p,illumination,s,h,false);
-  col+=farRain*(s==10?.44:s==11?.81:1.);
-  if(s>=10)col+=rainfall(p,illumination,s,h,true)*(s==10?.5:.89);
+  col+=farRain;
   if(s==5||s==6||s==8||s==9){
    heroine(col,p,s,u,h);
    col-=farRain*dryZone*(1.-silhouette);

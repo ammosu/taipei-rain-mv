@@ -61,6 +61,10 @@ vec3 trackLights(vec2 p,float t){
  return c;
 }
 vec3 steam(vec2 p,float t){
+ // a25 保留第 564 格以前的轉場速度。雙杯進來之後才加快消去招牌。
+ float phase=t*(17./20.);
+ float tail=sat((phase-.55)/.30);
+ t=min(1.,phase+.15*tail*(.69+.31*tail*tail));
  float w=sq(sin(pi*t));
  float fog=fbm(p*.003+vec2(8.,T*.92));
  float u=t-.19*(.5-p.y/1920.)+.29*(fog-.54);

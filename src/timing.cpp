@@ -84,7 +84,7 @@ int main(){
  fill(0,0,W,H,ink);fill(47,47,5,62,mint);
  draw(79,99,U"台北的雨",54,paper,true);
  draw(339,98,U"版本 A  /  歌詞對時",34,gray);
- draw(1320,97,U"YuE2     /     71.079 s     /     30 fps",25,paper,true);
+ draw(1320,97,U"a25     /     59.120 s     /     30 fps",25,paper,true);
  draw(49,162,U"十段歌詞依演唱順序排列。每列截取人聲起音時的正式成片。",25,gray);
  fill(Y,143,17,17,mint);draw(Y+30,162,U"字幕首格",23,paper);
  fill(Y+190,143,17,17,gold);draw(Y+220,162,U"估計起音",23,paper);
@@ -100,9 +100,7 @@ int main(){
  if(!cues||!ass||!fgets(tmp,sizeof tmp,cues))return 2;
  int n=0;double a,b;
  while(fgets(tmp,sizeof tmp,ass)){
-  int ma,mb;
-  if(sscanf(tmp,"Dialogue: 0,0:%d:%lf,0:%d:%lf",&ma,&a,&mb,&b)!=4)continue;
-  a+=60*ma;b+=60*mb;
+  if(sscanf(tmp,"Dialogue: 0,0:00:%lf,0:00:%lf",&a,&b)!=2)continue;
   int id; double t,lead;
   if(n>=vocalCount||!fgets(tmp,sizeof tmp,cues)||sscanf(tmp,"%d,%*d,%*d,%*f,%*f,%lf,%lf",&id,&t,&lead)!=3||id!=n+1)return 3;
   int y=top+n*rowH+22;

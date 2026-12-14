@@ -187,9 +187,7 @@ void rail(inout vec3 col,vec2 p,float trainX,float cars,float hue){
   paint(rgb(0x455169),range(3.,7.,y));
   paint(rgb(0x292939),band(y-33.,2.));
   paint(amber*.63,band(y-8.,1.5)*band(mod(x,76.)-38.,28.));
-  bool verse=shot()==1;
-  float spacing=verse?186.:234.;
-  float pos=mod(x+27.,spacing)-.5*spacing;
+  float pos=mod(x+27.,234.)-117.;
   paint(black,band(pos,3.)*range(7.,86.,y));
   paint(rgb(0x0d1629),range(43.,54.,y));
   paint(rgb(0x334059),band(y-53.,1.1));
@@ -197,26 +195,16 @@ void rail(inout vec3 col,vec2 p,float trainX,float cars,float hue){
   float bolts=rect(vec2(mod(x,53.)-26.,y-31.),vec2(1.4,2.1));
   paint(rgb(0x7b6d67),bolts);
   paint(black,band(mod(x,117.)-58.,1.3)*range(53.,84.,y));
-  int index=int(floor((x+27.)/spacing));
-  // 主歌角度較低，亮燈設在軌道上緣，讓最左側也露在水線以上。
-  float lampY=verse?28.:76.;
-  paint(black,box(vec2(pos,y-lampY+4.),vec2(18.,8.),3.));
-  // 光暈跨過兩燈之間的中線。不同的明滅狀態下也要累計相鄰兩束光。
-  int reach=verse?1:0;
-  for(int j=-reach;j<=reach;j++){
-   vec2 d=vec2(pos-j*spacing,y-lampY);
-   float on=1.;
-   if(verse){
-    // 「一／盞／盞／退」依次落在 29.5、30、30.5、31 拍。
-    const float times[4]=float[](23.7167,24.0500,24.4583,24.8333);
-    float age=SONG_TIME-times[clamp(index+j-1,0,3)];
-    on=.012+rev(-.035,.175,age)*(.988+.34*exp2(-sq((age+.04)/.101)));
-    on*=rev(.67,1.46,abs(d.x)/spacing);
-   }
-   if(j==0)paint(peach*3.01*on,box(d,vec2(11.,2.6),1.8));
-   col+=flare(d-vec2(0.,1.),hue>.5?amber:teal,on*(.61+.28*pc.hit+.46*pc.beat));
-   col+=peach*on*.14*bell(d-vec2(0.,33.),vec2(68.,41.));
+  int index=int(floor((x+27.)/234.));
+  float on=1.;
+  if(shot()==1){
+   const float times[6]=float[](8.81,9.70,10.51,11.30,12.07,12.85);
+   on=.1+.9*sm(-.13,.095,T-times[clamp(index,0,5)]);
   }
+  paint(black,box(vec2(pos,y-72.),vec2(18.,8.),3.));
+  paint(peach*3.01*on,box(vec2(pos,y-76.),vec2(11.,2.6),1.8));
+  col+=flare(vec2(pos,y-77.),hue>.5?amber:teal,on*(.61+.28*pc.hit+.46*pc.beat));
+  col+=peach*on*.14*bell(vec2(pos,y-109.),vec2(68.,41.));
  }
  if(y>4.||y< -200.)return;
  paint(black,band(y+4.,3.6));

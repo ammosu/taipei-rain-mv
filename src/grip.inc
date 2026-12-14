@@ -9,7 +9,8 @@ Reach gesture(){
  float t=SONG_TIME-float(GRIP_IN)/30.;
  float reach=sm(-1.205,-.235,t);
  float hold=sm(-.49,-.09,t);
- float tight=sm(.595,1.047,t)-.39*sm(1.24,1.97,t);
+ // a25 的「握」在約 24 秒進來，與「另一杯」之間留半拍的停頓。
+ float tight=sm(1.51,2.055,t)-.39*sm(2.46,3.57,t);
  // 手腕先抬起，指尖碰到杯套才落下。「握」時再收一點，接著回彈。
  float air=1.-hold;
  float x=618.*(1.-reach)+24.*air;
@@ -26,7 +27,7 @@ Knuckles fingers(int i,Reach g){
  float bend=sm(-.59,-.095,t);
  float lock=sm(-.465,-.056,t);
  float tip=sm(-.42,-.009,t);
- float squeeze=sm(.555,1.04,t)-.43*sm(1.23,1.92,t);
+ float squeeze=sm(1.49,2.05,t)-.43*sm(2.43,3.49,t);
  float pulse=exp2(-sq((t-.05)/.147))*.020;
  float start=vec4(.34,.35,.35,.31)[i]-.128*(1.-bend)+.073*squeeze+pulse;
  float R=vec4(175.55,173.5,165.3,153.6)[i];
@@ -46,7 +47,7 @@ Knuckles fingers(int i,Reach g){
 vec2 digitAxis(int i,Knuckles k,Reach g,float x,float z){
  float w=rev(0.,212.,x);
  float t=g.age;
- float delta=sm(.58,1.025,t-.043*i)-.43*sm(1.28,2.25,t-.041*i);
+ float delta=sm(1.50,2.035,t-.043*i)-.43*sm(2.48,3.68,t-.041*i);
  float y=vec4(108.,161.,214.,262.)[i]+viewTilt*(z-k.a.y);
  y+=vec4(-11.,-5.,-1.,6.)[i]*w;
  y+=w*vec4(-22.,-6.,9.,27.)[i]*g.open;

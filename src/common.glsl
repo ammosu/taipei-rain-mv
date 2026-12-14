@@ -22,9 +22,8 @@ const ivec2 res=ivec2(1080,1920);
 const vec2 size=vec2(res);
 const float pi=3.14159265359;
 // T 專供原分鏡的動畫曲線。音樂、姿勢索引及事件年齡都用輸出時間。
+#define T (pc.stage)
 #define SONG_TIME (pc.time+pc.dt)
-// 新前奏的風雨與列車正常速度前進。車窗以後才接入原動畫的運鏡曲線。
-#define T (pc.frame<GLASS_IN?SONG_TIME:pc.stage)
 #define J vec2(pc.jx,pc.jy)
 #define sat(x) clamp(x,0.,1.)
 #define sm(a,b,x) smoothstep(float(a),float(b),x)
@@ -79,13 +78,9 @@ float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 int idx(ivec2 p){return clamp(p.y,0,1919)*1080+clamp(p.x,0,1079);}
 int shot(){
  int n=pc.frame;
- if(n<GLASS_IN)return n<ARCH_IN?10:n<EXPRESS_IN?11:12;
  return n<TRAIN_IN?0:n<SHOP_IN?1:n<TWO_CUPS?2:n<GRIP_IN?3:n<CHORUS_IN?4:n<PORTRAIT_IN?5:n<PUDDLE_IN?6:n<HAND_IN?7:n<RIVER_IN?8:9;
 }
 float progress(int s){
- if(s==10)return SONG_TIME*30./float(ARCH_IN);
- if(s==11)return (SONG_TIME*30.-ARCH_IN)/float(EXPRESS_IN-ARCH_IN);
- if(s==12)return (SONG_TIME*30.-EXPRESS_IN)/float(GLASS_IN-EXPRESS_IN);
  const int cuts[11]=int[](0,ART_TRAIN,ART_SHOP,ART_TWO,ART_ONE,ART_CHORUS,ART_PORTRAIT,ART_PUDDLE,ART_HAND,ART_RIVER,ART_END);
  float u=(T*30.-cuts[s])/float(cuts[s+1]-cuts[s]);
  return (s==1||s==2||s==7)?u:sat(u);

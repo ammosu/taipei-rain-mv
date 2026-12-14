@@ -4,9 +4,9 @@ const vec2 optical=vec2(540.,441.);
 const float eyeLevel=739.;
 vec4 tableCamera(){
  // 鏡頭沿桌邊繞向遠杯。近杯從畫面左側讓出空間，兩個杯底的世界座標不動。
- float travel=sm(34.34,36.99,SONG_TIME);
- float wait=sm(35.89,39.85,SONG_TIME);
- float early=sm(32.49,35.1,SONG_TIME);
+ float travel=sm(20.39,23.34,SONG_TIME);
+ float wait=sm(22.12,27.62,SONG_TIME);
+ float early=sm(18.40,21.23,SONG_TIME);
  float push=.036*early+.314*travel+.068*wait;
  vec2 axis=optical-vec2(28.*early+327.*travel+72.*wait,21.*early+172.*travel+56.*wait);
  return vec4(axis,7.*early-9.*travel-19.*wait,push);

@@ -26,7 +26,7 @@ int main(){
   printf("%.3fs–%.3fs lag %d, correlation %.5f\n",begin/48000.,end/48000.,lag,peak);
   if(lag!=0||peak<.99)ok=false;
  };
- for(int sec: {2,16,33,50,64})check(sec*48000,(sec+3)*48000);
+ for(int sec: {2,15,28,42,54})check(sec*48000,(sec+3)*48000);
  // 再以字頭前 100 ms 到起音後 700 ms 檢查十個換句點。
  for(int ms:onsetMs)check((ms-100)*48,(ms+700)*48);
  return ok?0:2;

@@ -79,7 +79,7 @@ vec4 onCup(vec2 q,Reach g,out float shade){
    result=skinOver(ink,result);
   }
  }
- result.rgb*=mix(vec3(1.),vec3(.872,.903,.985),sm(36.36,38.93,SONG_TIME));
+ result.rgb*=mix(vec3(1.),vec3(.872,.903,.985),sm(22.73,26.31,SONG_TIME));
  shade=max(shade,.31*sm(56.,146.,h.x)*rev(102.,158.,abs(h.y-190.))*touch);
  return result;
 }

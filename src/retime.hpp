@@ -7,7 +7,7 @@
 namespace retime {
 struct Anchor {int output,art;};
 constexpr Anchor anchors[]={
- {GLASS_IN,0},{VERSE_IN,80},{TRAIN_IN,ART_TRAIN},{SHOP_IN,ART_SHOP},{TWO_CUPS,ART_TWO},{GRIP_IN,ART_ONE},
+ {0,0},{TRAIN_IN,ART_TRAIN},{SHOP_IN,ART_SHOP},{TWO_CUPS,ART_TWO},{GRIP_IN,ART_ONE},
  {CHORUS_IN,ART_CHORUS},{PORTRAIT_IN,ART_PORTRAIT},{EYE_IN,ART_EYE},
  {PUDDLE_IN,ART_PUDDLE},{CROSSING_IN,ART_CROSSING},{HAND_IN,ART_HAND},
  {TURN_IN,ART_TURN},{RIVER_IN,ART_RIVER},{TRACK_END,ART_TRACK_END},{MOVIE_END,ART_END}
@@ -23,7 +23,7 @@ constexpr double velocity(int i){
  return 2*l*r/(l+r);
 }
 constexpr double seconds(double frame){
- if(frame<GLASS_IN)return (frame-GLASS_IN)*velocity(0)/30.;
+ if(frame<0)return frame*velocity(0)/30.;
  if(frame>=MOVIE_END)return (ART_END+(frame-MOVIE_END)*velocity(last))/30.;
  int i=0;
  while(frame>=anchors[i+1].output)i++;

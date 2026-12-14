@@ -10,7 +10,7 @@
 using namespace std;
 using namespace spectrum;
 constexpr int L=MOVIE_END;
-static_assert(MOVIE_END==(SONG_SAMPLES+1599)/1600);
+static_assert(MOVIE_END==(SONG_SAMPLES+800)/1600);
 float music[L][4],prevBand[N];
 // 每秒 120 個位置找鼓點，與 30 fps 的音量包絡分開。
 vector<float> beats(const vector<float>& samples){

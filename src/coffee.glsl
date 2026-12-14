@@ -2,7 +2,7 @@
 // 蓋上飲口旁的水珠。水珠留在原處，最後的高光隨窗外燈光轉冷。
 void lidDew(inout vec3 col,vec2 p){
  if(abs(p.x)>97.||abs(p.y)>25.)return;
- float cool=sm(36.17,38.54,SONG_TIME);
+ float cool=sm(22.49,25.98,SONG_TIME);
  for(int j=0;j<9;j++){
   vec2 h=h2(vec2(37.7,j+.48));
   vec2 center=vec2(32.+51.*h.x,-14.8+12.*h.y+5.*sin(j*8.17));
@@ -94,7 +94,7 @@ void latteSteam(inout vec3 col,vec2 q,int i){
  if(height<0.||height>570.)return;
  float t=SONG_TIME;
  float born=t-.00213*height;
- float hot=rev(36.02+i*.06,37.72+.34*i,born);
+ float hot=rev(22.26+i*.08,24.97+.32*i,born);
  if(hot<.0001)return;
  float x=jet.x;
  float h=height;
@@ -124,7 +124,7 @@ void cafe(inout vec3 col,vec2 p,int s,float u){
  vec2 lid=back.xy-vec2(0.,back.z*350.);
  vec2 local=(p-lid)/back.z;
  Reach g=gesture();
- float cool=sm(36.04,38.87,SONG_TIME);
+ float cool=sm(22.39,26.25,SONG_TIME);
  float h=992.;
  if(q.y>h){
   vec2 f=vec2(q.x*.0024,(q.y-h)*.067);
@@ -168,7 +168,7 @@ void cafe(inout vec3 col,vec2 p,int s,float u){
  col*=1.-vec3(.84,.96,.9)*paper*shadow;
  col=col*(1.-hand.a)+hand.rgb;
  // 對焦轉到被握住的杯子，前杯留在近處。光圈取樣只偏移前景。
- float defocus=sm(34.92,36.66,SONG_TIME);
+ float defocus=sm(21.03,22.99,SONG_TIME);
  float j=float(pc.sampleIndex)+.5;
  vec2 offset=rot(2.39996*j)*vec2(13.*defocus*sqrt(j/float(pc.samples)),0.);
  vec2 left=front.xy-vec2(0.,front.z*349.);
