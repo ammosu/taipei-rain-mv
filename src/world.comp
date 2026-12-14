@@ -1,0 +1,140 @@
+#version 450
+#include "common.glsl"
+#include "city.glsl"
+#include "shop.glsl"
+#include "crossing.glsl"
+#include "river.glsl"
+#include "intro.glsl"
+vec3 scene(vec2 p){
+ int s=shot();
+ float u=progress(s),h=horizon(s,u);
+ vec3 col=vec3(0);
+ if(s>=10){
+  col=s==10?moonInWater(p,u):s==11?railOverRiver(p,u):expressWindow(p,u);
+ }else if(s==0){
+  // 捷運車廂內看出去，前景向左流動
+  float shift=rideTrack();
+  vec2 q=windowFrame(p)+vec2(0.,2.*sin(1.4*T));
+  q=vec2(540.,918.)+(q-vec2(540.,918.))*(1.-.044*sm(1.1,7.9,T));
+  col=sky(q+vec2(shift*.09,0),1060.,.13);
+  skyline(col,q,1050.,shift,.14,781.-shift*.075,197.,.97);
+  towerBlock(col,q+vec2(shift*1.63,-1321.),284.,839.,45.,.15,rgb(0x205a69));
+  col+=bokeh(q+vec2(shift*1.32,0.),vec2(124.,127.),33.,.29,.62)*exp2(-abs(q.y-1084.)/329.)*.61;
+  col+=bokeh(q+vec2(shift*1.71,0.),vec2(168.,83.),37.,5.7,.77)*exp2(-abs(q.y-1292.)/133.);
+  col*=1.-.9*sm(1290,1700,p.y);
+  wires(col,q,540.+39.*sin(T*.87),.104,1.7);
+  vec2 pole=vec2(mod(q.x+shift*4.+523.,2453.)-1226.,q.y);
+  paint(rgb(0x0d1428),band(pole.x,34.));
+  paint(rgb(0x2d2635),band(pole.x+31.,4.));
+  paint(rgb(0x0b1021),rect(pole-vec2(0,479),vec2(198.,12.)));
+  col+=flare(pole-vec2(157,469),amber,3.);
+  col+=bokeh(q+vec2(shift*2.1,0),vec2(221.,122.),52.,33.,.78)*exp2(-abs(q.y-1463.)/178.);
+ }else if(s==1){
+  // 從平行視角望向高架列車
+  float move=trackMotion(u);
+  vec2 q=trackLayer(p,move,1.)+vec2(0.,h-1270.);
+  vec2 town=trackLayer(p,move,.107);
+  col=sky(trackLayer(p,move,.014),1172.,.49);
+  skyline(col,town,1161.,103.+57.*move,.5,632.-12.*move,140.,1.047);
+  vec2 r=trackMap(q,u,h);
+  rail(col,r,locomotive(u),4.,.86);
+  wires(col,r,-250.,-.024,1.6);
+  for(int i=0;i<3;i++){
+   float x=mod(r.x+156.+i*13.,874.)-437.;
+   paint(black,band(x,i==0?9.:1.4)*range(-327.,8.,r.y));
+   if(i==0)paint(black,rect(vec2(x+29.,r.y+292.),vec2(118.,4.5)));
+  }
+  wires(col,trackLayer(p,move,1.74)+vec2(336.*move,0.),234.,-.235,2.1);
+  vec2 signal=r-vec2(813.,-47.);
+  paint(black,rect(signal-vec2(0.,19.),vec2(4.,29.)));
+  paint(rgb(0x241635),box(signal,vec2(13.,24.),7.));
+  col+=flare(signal-vec2(0.,-8.),cherry,1.3);
+ }else if(s==2){
+  shop(col,p,u,h);
+ }else if(s==3||s==4){
+  // 景深外的夜景
+  vec2 q=roomPoint(p,5.7);
+  col=sky(q,933.,.22)*.36;
+  towerBlock(col,q+vec2(51,-1112),247.,960.,51.,.31,rgb(0x1e3346));
+  signBoard(col,q-vec2(1003.,336.),1.20,teal,ivec4(36,46,37,3),.84);
+  col+=bokeh(roomPoint(p,3.4),vec2(190.,149.),58.,32.,.79)*.25;
+  col+=bokeh(roomPoint(p,2.4)+vec2(35.,92.),vec2(211.,186.),65.,87.,.72)*.54*exp2(-abs(q.y-693.)/473.);
+  col+=bokeh(q+vec2(T*144.,96.),vec2(206.,51.),32.,2.,.71)*exp2(-abs(q.y-829.)/103.);
+  col*=1.-.83*sm(1040,1340,q.y);
+  float post=roomPoint(p,1.75).x-1095.;
+  paint(black,band(post,37.));
+  col+=amber*mix(.55,.22,sm(35.96,38.81,SONG_TIME))*bell(q-vec2(1267.,725.),vec2(381,704));
+  // 遠處暗窗把雨光隔開，留下逆光能照到水氣的區域。
+  col*=vec3(1.)-vec3(.81,.78,.69)*bell(q-vec2(706.,441.),vec2(231.,347.));
+ }else if(s==9){
+  col=riverside(p,h,u);
+ }else if(s==5){
+
+  vec4 energy=pose(PULSE);
+  vec2 q=bridgePlane(p,280.);
+  float shift=63.;
+  float tx=838.;
+  float skyHeight=1154.;
+  col=sky(q+vec2(shift*.09,0.),skyHeight,.96);
+  col*=mix(vec3(.47,.44,.65),vec3(1.06,.9,1.14),sm(103,969,q.y));
+  col+=pink*.32*bell(q-vec2(890,skyHeight-327.),vec2(462.,356.))*(.69+.51*pc.bass);
+  // 低音讓光從大樓後方穿透雲層，鈸聲只在高空勾出一線冷光。
+  vec2 ray=q-vec2(tx,skyHeight-290.);
+  float spread=255.-.29*min(ray.y,0.);
+  float shafts=fbm(vec2(ray.x/spread*3.31+T*.093,ray.y*.00051-T*.051));
+  col+=mix(vec3(.36,.2,1.),peach,sm(-670.,-80.,ray.y))*bell(ray,vec2(spread,676.))
+      *(.34+.96*energy.y+.64*energy.z)*sm(.24,.79,shafts)*.55;
+  skyline(col,q,skyHeight,shift,.84,tx,100.,1.184);
+  vec2 rr=(bridgePlane(p,B_TRACK)-vec2(-81.,1179.))/.66;
+  rail(col,rr,(T-26.8)*772.-2218.,6.,.49);
+  wires(col,rr,-186.,-.014,1.);
+  vec2 street=bridgePlane(p,5.1);
+  col+=bokeh(street+vec2(127.,0.),vec2(58,38),9.,71.,.74)*exp2(-abs(street.y-1251.)/53.);
+  guardrail(col,bridgePlane(p,B_RAIL),B_AXIS.y+1419./(B_STOP+B_RAIL));
+  col+=peach*.114*bell(q-vec2(997.,978.),vec2(265.,362.));
+  wires(col,bridgePlane(p,7.31)+vec2(98.,0),175.,-.36,1.65);
+  vec2 lampP=bridgePlane(p,B_LIGHT)-vec2(1190.,1306.);
+
+  paint(black,band(lampP.x,11.5)*range(-1061.,18.,lampP.y));
+  paint(black,line(lampP,vec2(0,-1054),vec2(-237,-1132),10.));
+  paint(black,line(lampP,vec2(0,-958),vec2(-132,-1097),4.));
+  paint(black,box(lampP-vec2(-245,-1124),vec2(57.,15.),11.));
+  col+=ivory*box(lampP-vec2(-247,-1106),vec2(47.,4.),3.)*3.;
+  col+=flare(lampP+vec2(238,1102),peach,3.5+1.8*energy.z);
+  col+=amber*.27*bell(lampP+vec2(259,904),vec2(183.,330.));
+ }else if(s==6||s==8){
+  vec4 energy=pose(PULSE);
+  vec2 q=portraitPlane(p,s,.79);
+  vec2 skylineQ=portraitPlane(p,s,.212);
+  vec2 streetQ=portraitPlane(p,s,1.14);
+  vec2 closeQ=portraitPlane(p,s,1.58);
+  col=sky(skylineQ,1207.,s==6?.59:.88)*.66;
+  towerBlock(col,skylineQ+vec2(42,-1298),231.,1121.,51.,.34,rgb(0x584665));
+  if(s==6){
+   signBoard(col,streetQ-vec2(933.,616.),1.29,pink,ivec4(8,9,11,12),1.);
+   col+=aqua*bell(q-vec2(641.,901.),vec2(218.,231.))*.69;
+  }else{
+   rail(col,(streetQ-vec2(0,1530))/5.,(T-45.6)*211.-2214.,5.,.88);
+   col+=peach*bell(q-vec2(683.,1031.),vec2(311.,270.))*.81;
+  }
+  col+=bokeh(q,vec2(219.,124.),51.,8.,.68)*.59;
+  col+=bokeh(closeQ+vec2(-T*72.,0.),vec2(249.,152.),68.,51.,.81)*.87*exp2(-abs(p.y-1145.)/295.);
+  col+=bokeh(skylineQ+vec2(24.,30.),vec2(152.,139.),49.,32.,.44)*.39;
+  col+=flare(streetQ-vec2(972.,732.),peach,2.4+2.2*energy.z);
+  col+=mix(ice,peach,energy.y)*bell(p-vec2(813.,832.),vec2(358.,587.))*(.32*energy.x+.29*energy.z);
+  col*=1.-.65*sm(1350,1780,p.y);
+ }else if(s==7){
+  if(pc.frame>=CROSSING_IN)return crosswalk(p);
+  vec2 q=p;
+  if(p.y>h)q.y=2.*h-q.y;
+  neonAlley(col,q,u,h);
+ }
+ return max(col,vec3(0.));
+}
+void main(){
+ ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+ if(any(greaterThanEqual(xy,res)))return;
+ vec2 p=vec2(xy)+.5+J;
+ vec3 c=scene(p);
+ world[idx(xy)]=vec4(c,1.);
+}

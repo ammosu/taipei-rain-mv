@@ -1,0 +1,49 @@
+#version 450
+#include "common.glsl"
+float grain(uvec2 xy,uint f){
+ uint n=(xy.x*1973u+xy.y*9277u+f*26699u)|1u;
+ n=(n^(n>>16u))*2246822519u;n=(n^(n>>13u))*3266489917u;
+ return float(n^(n>>16u))/4294967296.-.5;
+}
+void main(){
+ ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+ if(any(greaterThanEqual(xy,res)))return;
+ vec2 p=vec2(xy),uv=p/size-.5;int s=shot();
+ vec3 c=pc.kind!=0?world[idx(xy)].rgb:exposed[idx(xy)].rgb;
+ vec3 m1=mip(p,1),m2=mip(p,2),m3=mip(p,3),m4=mip(p,4),m5=mip(p,5),m6=mip(p,6);
+ vec3 haze=m1*.105+m2*.11+m3*.116+m4*.12+m5*.112+m6*.12;
+ c=c*.939+.063*m1;
+ c+=haze*mix(.042,.423,sm(.04,.75,luma(haze)*3.));
+ c+=max(vec3(0),haze-.06)*.35;
+ c+=m6*vec3(.036,.023,.039);
+ // 近景與遠景的色溫在副歌前後交接
+ float drop=float(CHORUS_IN)/30.,endBeat=float(OUTRO_IN)/30.;
+ float chorus=sm(drop-.47,drop+.05,SONG_TIME)*rev(endBeat-.32,endBeat+.23,SONG_TIME);
+ c*=mix(vec3(1),vec3(1.028,.966,.93),sm(13.42,13.95,T)*rev(22.6,23.,T));
+ c*=mix(vec3(1),vec3(.86,.99,1.106),sm(23.,23.73,T)*rev(26.6,26.81,T));
+ c*=mix(vec3(1),vec3(.88,.995,1.075),sm(51.02,52.27,T));
+ float attack=pc.beat*chorus;
+ c+=haze*vec3(.059,.034,.045)*attack;
+ float leak=exp2(-sq((SONG_TIME-drop)/.237));
+ vec2 lensP=p-vec2(1150.-460.*leak,810.);
+ c+=leak*(amber*.178+pink*.12)*bell(lensP,vec2(419.,933.));
+ c+=leak*peach*.33*streak(lensP-vec2(159.,-301.),3.6,384.);
+ float vign=1.-.58*sm(.055,.56,dot(uv,uv));
+ vign*=1.-.48*sm(1230,1510,p.y)*rev(1580,1880,p.y);
+ c*=vign*(1.+pc.voice*.036+pc.bass*.042);
+ // 少許趾部與亮部壓縮
+ c=max(vec3(0),c-.0017);
+ c*=mix(.73,1.03,sm(.012,.36,luma(c)));
+ vec3 outc=pow((c*1.14)/(c+.94),vec3(.52,.51,.49));
+ outc=mix(vec3(luma(outc)),outc,1.10);
+ outc+=vec3(.014,.012,.031)*(1.-sat(outc));
+ float n=grain(uvec2(xy),uint(pc.frame));
+ outc+=n*(.014+.018*sqrt(sat(luma(outc))));
+ // 末字放掉後收光。直到最後一格仍有微亮的河面與動態雨絲。
+ float endTime=float(SONG_SAMPLES)/48000.;
+ // 末段的斜率留一點餘量，避免 540p 編碼把最後數格的亮度變化量化掉。
+ float tail=sat(1.+(SONG_TIME-endTime)/2.24);
+ float fade=tail*tail*(2.5-1.5*tail);
+ outc*=mix(.68,1.,sm(0.,.53,SONG_TIME))*mix(1.,.19,fade);
+ rgba[idx(xy)]=packUnorm4x8(vec4(sat(outc),1.));
+}

@@ -1,0 +1,25 @@
+[Script Info]
+Title: 台北的雨
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Song,Noto Serif CJK TC,86,&H00EBF6FF,&H00EBF6FF,&H501B0D0A,&H38120806,0,0,0,0,100,100,7,0,1,1.35,2.2,5,48,48,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:15.51,0:00:19.86,Song,,0,0,0,,{\pos(540,1534)\blur0.88\fad(75,265)}雨貼著捷運的玻璃窗
+Dialogue: 0,0:00:21.93,0:00:26.14,Song,,0,0,0,,{\pos(540,1534)\blur0.88\fad(65,220)}沿路的燈　一盞盞退場
+Dialogue: 0,0:00:26.68,0:00:32.32,Song,,0,0,0,,{\pos(540,1534)\blur0.88\fad(75,250)}巷口超商　還留著光
+Dialogue: 0,0:00:33.07,0:00:35.98,Song,,0,0,0,,{\pos(540,1534)\blur0.88\fad(70,100)}順口點兩杯　熱的拿鐵
+Dialogue: 0,0:00:36.00,0:00:38.95,Song,,0,0,0,,{\pos(540,1534)\blur0.88\fad(50,215)}另一杯握到微涼
+Dialogue: 0,0:00:39.53,0:00:43.50,Song,,0,0,0,,{\pos(540,1573)\blur0.88\fad(70,160)}台北的雨　總是下太久
+Dialogue: 0,0:00:43.56,0:00:49.26,Song,,0,0,0,,{\pos(540,1534)\blur0.88\fad(70,280)}剛剛好　給了我停步的理由
+Dialogue: 0,0:00:49.78,0:00:54.32,Song,,0,0,0,,{\pos(540,1534)\blur0.88\fad(75,205)}霓虹在水窪裡　碎了又湊
+Dialogue: 0,0:00:55.17,0:00:59.62,Song,,0,0,0,,{\pos(540,1534)\blur0.88\fad(70,300)}我還　沒往家裡走
+Dialogue: 0,0:01:04.37,0:01:08.12,Song,,0,0,0,,{\pos(540,1534)\blur0.88\fad(70,450)}台北的雨　沒催我

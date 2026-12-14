@@ -1,0 +1,181 @@
+// 俯拍街口。大腿、小腿、著地鞋與罩在上方的傘來自同一套關節。
+void traceLeg(inout vec3 col,vec2 p,vec2 hip,vec2 knee,vec2 foot,vec2 dir,float lift,float impact,float r,float side){
+ vec2 sideAxis=vec2(-dir.y,dir.x);
+ vec2 v=(p-foot)/r;
+ vec2 sole=vec2(dot(v,sideAxis),dot(v,dir));
+ sole.x-=side*.076*sole.y;
+ float outline=sdfR(sole-vec2(0.,.035),vec2(.098,.229),.086);
+ col*=1.-(.86-.65*lift)*rev(-.012,.051+.097*lift,outline);
+ float roundel=length((v+dir*.046)*vec2(1.,1.29));
+ col+=ice*.31*impact*rev(.002,.019,abs(roundel-.195-.173*(1.-impact)));
+ vec2 ankle=foot+vec2(0.,-.096*r*lift);
+ sole.y+=.096*lift*dir.y;
+ float shoe=sdfR(sole-vec2(0.,.033),vec2(.095,.207-.035*lift),.084);
+ vec3 leather=rgb(0x111429)+ice*.041*bell(sole-vec2(.032,.163),vec2(.053,.093));
+ leather+=mix(ice,amber,step(.0,p.x))*.115*rev(.0,.012,abs(shoe+.019))*sm(-.02,.09,sole.y);
+ paint(leather,rev(-.005,.005,shoe));
+ float leg=line(p,knee,ankle,r*.074);
+ paint(rgb(0x232237),leg);
+ paint(rgb(0x10142a),line(p,hip+sideAxis*side*r*.094,knee,r*.109));
+ col+=ice*.026*line(p,knee+vec2(7,0),ankle+vec2(9,0),1.2)*leg;
+}
+void canopy(inout vec3 col,vec2 street,vec2 viewRay,int person,float seed){
+ bool lead=person==0;
+ int j=WALK_BASE+WALK_STRIDE*person;
+ vec4 body=pose(j),stepData=pose(j+5);
+ float r=stepData.x;
+ vec2 tip=pose(WALK_BASE).xy;
+ vec2 clothPos=tip+fabricRay(viewRay,r);
+ vec2 unbent=(clothPos-body.xy)/r;
+ if(dot(unbent,unbent)>5.2&&length(street-body.zw)>r*2.3)return;
+ vec4 foot=pose(j+1),knee=pose(j+2),swing=pose(j+3),land=pose(j+4);
+ vec2 hips=body.zw-vec2(0.,.248*r);
+ vec4 joint=pose(j+6);
+ vec2 crown=joint.xy,hand=joint.zw;
+ vec2 across=vec2(-swing.y,swing.x);
+ // 光從右上照來，傘的投影跟著傘尖和風向，而鞋底的接觸陰影留在地面。
+ vec2 castP=(street-body.xy)/r+vec2(.27+.15*swing.w,-.523);
+ castP.x+=swing.w*castP.y;
+ col*=1.-.61*bell(castP,vec2(1.04,.935));
+ col*=1.-.54*rev(.72,1.09,length(castP*vec2(1.,1.09)));
+ traceLeg(col,street,hips,knee.xy,foot.xy,swing.xy,land.x,land.z,r,-1.);
+ traceLeg(col,street,hips,knee.zw,foot.zw,swing.xy,land.y,land.w,r,1.);
+ // 自上而下可見的主要是布面，偶爾看見下襬和鞋。手、頭與桿在布面下方。
+ float camera=tipDistance();
+ vec2 coatP=tip+viewRay*((camera+.185)/1.185);
+ vec2 shoulders=crown+vec2(0.,.071*r);
+ vec2 local=(coatP-hips)/r;
+ float along=dot(local,swing.xy);
+ float acrossCoat=dot(local,across);
+ float tail=.367+.037*sin(stepData.w*2.);
+ float hem=along+tail-.041*sq(acrossCoat*2.5);
+ float fold=cos(acrossCoat*48.+stepData.z*.44);
+ float cloak=rev(.29,.312,abs(acrossCoat)-.103*sat(-along*2.))*sm(-.014,.009,hem)*rev(.0,.21,along);
+ vec3 wool=lead?rgb(0x231f3b):rgb(0x171929);
+ paint(wool*(.89+.27*fold)+peach*.053*rev(0.,.021,abs(hem)),cloak);
+ vec2 jacketP=tip+viewRay*((camera+.126)/1.126);
+ paint(wool,line(jacketP,hips,shoulders,.296*r));
+ paint(wool,line(jacketP,shoulders-across*.278*r,shoulders+across*.278*r,.139*r));
+ vec2 shoulder=shoulders+across*(sign(dot(hand-crown,across))*.255*r);
+ paint(wool,line(jacketP,shoulder,hand,.085*r));
+ vec2 scalpP=tip+viewRay*((camera+.075)/1.075);
+ paint(rgb(0x21142d),circle(scalpP-crown,.215*r));
+ paint(rgb(0x3b354d),line(jacketP,hand,body.xy,.019*r));
+ paint(rgb(0xbb785f),circle(jacketP-hand,.092*r));
+ float phase=stepData.w;
+ vec2 q=rot(.038*stepData.y)*unbent;
+ q.x+=swing.w*q.y;
+ q.y*=1.091+.032*sin(phase-.37);
+ q*=1.-.014*stepData.z;
+ if(lead){
+  // 圍巾從頸後引出，略低於傘緣，不黏在傘布表面。
+  vec2 tailUV=(jacketP-crown)/r;
+  float distance=sm(.38,1.29,tailUV.y);
+  float tip=1.432+.066*sin(phase*2.-1.);
+  vec2 ribbon=vec2(tailUV.x+.205+.11*sin(5.9*distance-T*5.79)*distance+.217*distance+.15*sin(phase-1.7*distance),tailUV.y+.094);
+  ribbon.x+=.087*distance*sin(phase*1.5-3.1*distance);
+  float width=.094-.021*distance+.013*cos(T*6.-distance*8.);
+  float redTail=rev(width-.005,width+.006,abs(ribbon.x))*sm(.38,.41,ribbon.y)*rev(tip-.008,tip+.01,ribbon.y);
+  vec3 cloth=rgb(0xc42137)*(.64+.24*sin(8.*distance-3.7*T));
+  paint(cloth+peach*.31*rev(.0,.009,abs(ribbon.x-width+.021)),redTail);
+ }
+ float dist=length(q);
+ if(dist>1.055)return;
+ float angle=seed*.81+swing.z+.053*sin(phase*.42);
+ vec2 radial=rot(angle)*q;
+ float theta=atan(radial.y,radial.x);
+ float panels=lead?10.:8.;
+ float wedge=2.*pi/panels;
+ float id=floor(theta/wedge+.5);
+ float a=theta-wedge*id;
+ vec2 d=rot(wedge*id-angle)*vec2(1.,0.);
+ vec2 e=vec2(-d.y,d.x);
+ float u=a/wedge;
+ float b=abs(u)*2.;
+ float radius=.909+.091*b*b;
+ float ridge=exp2(-abs(.5-abs(u))*144.);
+ float height=sat(dist/radius);
+ float rim=length(q)-radius;
+ vec3 lightDir=normalize(vec3(.82,-.54,.54)),sideDir=normalize(vec3(-.68,.41,.43));
+ vec3 norm=normalize(vec3(q*.8+d*.17+e*u*.47+vec2(swing.w*.91,.087*cos(phase)),1.01-.66*height*height));
+ float spec=pow(max(0.,dot(norm,normalize(lightDir+vec3(0,0,1)))),19.);
+ float glint=pow(max(0.,dot(norm,normalize(sideDir+vec3(0,0,1)))),31.);
+ float lit=max(dot(norm,lightDir),.0);
+ float edge=rev(0.,.019,abs(rim));
+ float fade=rev(-.005,.006,rim);
+ vec3 base=lead?vec3(.82,.025,.033):mix(rgb(0x102543),rgb(0x395175),h1(seed));
+ if(seed==2.)base=rgb(0x696688);
+ if(seed==6.)base=rgb(0x1d5b72);
+ vec3 face=base*(.42+1.18*lit)*(.82+.18*h1(id+seed));
+ face*=1.-.34*height*height;
+ face+=peach*spec*(lead?.39:.14);
+ face+=teal*glint*(lead?.114:.12);
+ face+=ridge*(peach*(lead?.39:.18)+base*.3)*(.31+lit);
+ face+=edge*mix(ice,peach,lit)*(.21+.46*lit);
+ face*=1.+.089*(noise(radial*13.)-.5);
+ // 沿著傘布逕流的水珠
+ vec2 v=vec2(theta*64.,height*35.-T*7.57);
+ vec2 i=floor(v);
+ vec2 spot=fract(v)-.5+(h2(i+seed*71.)-.5)*.47;
+ float bead=rev(.00,.248,length(spot*vec2(1,.57)))*step(.75,hash(i+seed))*sm(.19,.98,height);
+ face+=(.17+.61*lit)*ice*bead;
+ // 雨點撞上傘面時短暫一閃，沿布面濺開。
+ vec2 uv=radial*4.1;
+ vec2 cell=floor(uv);
+ float stamp=T*2.1+hash(cell+seed);
+ float time=fract(stamp);
+ vec2 hit=fract(uv)-.5+(h2(cell+floor(stamp)*3.7+seed)-.5)*.51;
+ float spray=rev(.003,.049,abs(length(hit)-.268*time))*rev(0.,.56,time);
+ face+=ice*(.39+.34*lit)*spray*step(.74,h1(hash(cell+seed)*179.+floor(stamp)));
+ if(lead)face+=pose(PULSE).z*(.45*peach*ridge+.54*ivory*spec+.12*base);
+ paint(face,fade);
+ paint(rgb(0x211627),rev(.038,.049,dist));
+ col+=peach*glow(q+vec2(-.013,.018),.017)*.71;
+ col+=ice*.33*glow(vec2(rim,(.5-abs(u))*.7),.009);
+}
+vec3 crosswalk(vec2 p){
+ vec2 viewRay=crossingRay(p);
+ vec2 z=pose(WALK_BASE).xy+viewRay*((tipDistance()+.42)/1.42);
+ vec2 q=z+vec2(0.,roadView().z);
+ float asphalt=noise(z*.42)*.42+.33*noise(z*.057)+.125; 
+ float wet=fbm(z*.006+11.);
+ float du=noise(z*vec2(.061,.009))-.5;
+ float prism=fbm(z*vec2(.012,.002))-.53;
+ float stripe=mod(z.y+211.,337.)-168.;
+ float white=aa(max(abs(stripe)-97.+12.*(asphalt-.5),abs(z.x)-769.));
+ float worn=sm(.3,.47,asphalt+.26*prism);
+ vec3 col=mix(rgb(0x0b1829),rgb(0x47647f),white*(.62+.38*worn));
+ float wav=noise(z*.027+T*.73)-.5;
+ vec2 g=q+vec2(prism*139.+du*39.,78.*wav+du*14.);
+ col+=vec3(.022,.11,.185)*wet;
+ col+=teal*bell(g-vec2(-535.,-331.),vec2(226.,952.))*(.25+.61*asphalt);
+ col+=pink*bell(g-vec2(309.,348.),vec2(169.,798.))*(.32+.17*pc.voice+.23*pc.beat);
+ col+=amber*bell(g-vec2(520.,-711.),vec2(230.,347.))*(.55+.26*pc.bass+.31*pc.beat);
+ col+=ice*.48*streak(g+vec2(243.,400.),861.,33.);
+ col+=blue*.21*streak(g+vec2(181.,400.),672.,66.);
+ col+=cherry*.68*streak(g-vec2(421.,558.),608.,68.);
+ col*=.49+.49*asphalt+.53*prism+.16*wav;
+ col+=teal*.077*sm(.53,.85,wet);
+ col+=ivory*.26*step(.834,asphalt)*sm(.41,.79,wet);
+ // 濕漉漉的行穿線只在積水處映出小漣漪
+ vec2 patchUV=z/92.;
+ vec2 tileId=floor(patchUV);
+ float tick=T*1.17+hash(tileId);
+ float age=fract(tick);
+ vec2 delta=fract(patchUV)-.5+(h2(tileId+floor(tick)*12.2)-.5)*.34;
+ float r=length(delta)-.324*sqrt(age);
+ float ring=rev(.001,.019,abs(r))+.47*rev(.001,.015,abs(r+.06));
+ float splashGate=step(.61,hash(tileId+floor(tick)*23.));
+ col+=ice*.32*sm(.32,.76,wet)*ring*rev(.03,.91,age)*splashGate;
+ // 幾種步速的傘流，留出主角身旁的空位
+ const float colors[8]=float[](0.,2.,4.,6.,7.,8.,11.,12.);
+ for(int i=1;i<WALKERS;i++)canopy(col,z,viewRay,i,colors[i]);
+ canopy(col,z,viewRay,0,0.);
+ // 兩束路口車燈掃過人群，傘面有薄薄的暖光，地面反射被柏油和水打碎。
+ vec4 e=beatEvent(1);
+ vec2 spot=vec2(g.x+.41*g.y-1102.+2460.*e.x,g.y*.49);
+ float beam=(bell(spot,vec2(186.,402.))+.48*bell(spot+vec2(485.,0),vec2(127.,414.)));
+ vec3 source=mix(ice,peach,step(float(CROSSING_IN)/30.+.8,SONG_TIME-e.x));
+ col+=source*e.y*beam*(col*.72+.235)*(.48+.76*asphalt)*sm(42.78,43.2,T);
+ return col;
+}

@@ -1,0 +1,15 @@
+// 動畫的原始關鍵格座標。只用於插值既有的運鏡與動作，影片剪接一律用 cuts.inc。
+#define ART_TRAIN 245
+#define ART_SHOP 409
+#define ART_TWO 572
+#define ART_ONE 689
+#define ART_CHORUS 804
+#define ART_PORTRAIT 970
+#define ART_EYE 1063
+#define ART_PUDDLE 1157
+#define ART_CROSSING 1274
+#define ART_HAND 1367
+#define ART_TURN 1437
+#define ART_RIVER 1531
+#define ART_TRACK_END 1743
+#define ART_END 1794

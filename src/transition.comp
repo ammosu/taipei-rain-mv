@@ -1,0 +1,139 @@
+#version 450
+#include "common.glsl"
+// 兩個運動中的鏡頭分別完成曝光，仍在線性 HDR 空間，轉場後才做整張泛光。
+vec3 pick(ivec2 p,bool next){
+ return next?exposed[idx(p)].rgb:previous[idx(p)].rgb;
+}
+vec3 tex(vec2 p,bool next){
+ ivec2 a=ivec2(floor(p));vec2 v=fract(p);
+ return mix(mix(pick(a,next),pick(a+ivec2(1,0),next),v.x),
+            mix(pick(a+ivec2(0,1),next),pick(a+1,next),v.x),v.y);
+}
+// 霧面玻璃與焦外的散射，從螺旋取樣盤而來。
+vec3 soft(vec2 p,float radius,bool next,float spin){
+ if(radius<.42)return tex(p,next);
+ vec2 dir=rot(spin)*vec2(1.,0.);
+ vec3 c=vec3(0);float weight=0.;
+ for(int i=0;i<50;i++){
+  dir=mat2(-.737369,.67549,-.67549,-.737369)*dir;
+  float r=radius*sqrt((float(i)+.5)/50.);
+  vec3 d=tex(p+r*dir,next);
+  float w=1.+min(1.1,luma(d))*.91;
+  c+=d*w;weight+=w;
+ }
+ return c/weight;
+}
+vec3 carriage(vec2 p,float t){
+ float path=1357.-1614.*t;
+ float bar=p.x-path+.023*(p.y-906.);
+ float f=sm(-108,103,bar);
+ vec3 col=vec3(0);
+ for(int i=-3;i<=3;i++){
+  float v=float(i)*2.6*exp2(-abs(bar)/133.);
+  vec2 q=p+vec2(v,0);
+  col+=mix(tex(q,false),tex(q,true),f)/7.;
+ }
+ // 車窗鋁邊和橡膠封條從右往左掠過
+ float blur=rev(64,202,abs(bar));
+ vec3 post=mix(rgb(0x0d1b30),rgb(0x273e54),sm(-104,78,bar));
+ post+=ice*.055*bell(vec2(bar+53.,0),vec2(19.,1.));
+ post+=peach*.065*bell(vec2(bar-59.,p.y-723.),vec2(10.,302.));
+ post+=ice*.11*bell(vec2(bar-81.,0),vec2(7.,1.));
+ post*=.7+.3*sin(p.y*.004);
+ paint(post,blur);
+ col+=teal*.077*bell(vec2(bar-126.,p.y-532.),vec2(25.,307.));
+ col+=peach*.35*bell(vec2(bar+121.,p.y-846.),vec2(43.,18.));
+ return col;
+}
+vec3 trackLights(vec2 p,float t){
+ // 車頭燈的餘暉跨到店面，光暈由右往左。
+ float weight=sin(pi*t);
+ float v=sm(.14,.89,t+.091*(p.y/1920.-.5));
+ vec2 shift=vec2(24.,-7.)*weight;
+ vec3 a=soft(p+shift,weight*weight*15.,false,.31);
+ vec3 b=soft(p-shift,weight*weight*18.,true,.72);
+ vec3 c=mix(a,b,v);
+ vec2 head=vec2(1271.-1392.*smoothP(t),795.+.11*p.x);
+ vec2 q=p-head;
+ c+=peach*weight*(.37*bell(q,vec2(379.,147.))+.16*streak(q,7.2,561.));
+ c+=amber*weight*.066*bell(q,vec2(478.,875.));
+ c+=ice*.19*weight*bell(q+vec2(114.,0.),vec2(41.,32.));
+ return c;
+}
+vec3 steam(vec2 p,float t){
+ float w=sq(sin(pi*t));
+ float fog=fbm(p*.003+vec2(8.,T*.92));
+ float u=t-.19*(.5-p.y/1920.)+.29*(fog-.54);
+ float mixAmount=sm(.224,.89,u);
+ vec3 a=soft(p,w*17.,false,.12);
+ vec3 b=soft(p,w*9.,true,.8);
+ vec3 c=mix(a,b,mixAmount);
+ c+=peach*.28*sm(.27,.75,fog)*w;
+ return c;
+}
+vec3 skyline(vec2 p,float t){
+ // 主歌的木桌被側逆光擦過。最亮處先顯出遠景。
+ float w=sq(sin(pi*t));
+ vec2 anchor=vec2(631.,933.);
+ vec2 delta=p-anchor;
+ float distance=length(delta);
+ vec3 a=vec3(0),b=vec3(0);
+ for(int i=0;i<9;i++){
+  float j=float(i)*.125;
+  vec2 q=delta*(1.-.071*w*j)+anchor;
+  a+=tex(q,false);b+=tex(q,true);
+ }
+ a/=9.;b/=9.;
+ float rate=sm(.206,.89,t+.19*sat(luma(b))-.11*distance/1150.);
+ vec3 c=mix(a,b,rate);
+ c+=mix(cherry,peach,t)*bell(p-vec2(1180.-731.*t,789.),vec2(441.,621.))*w*.24;
+ return c;
+}
+vec3 rippleToRed(vec2 p,float t){
+ // 倒影的波峰越過鏡頭，落在俯視的傘頂。折射在波峰而非整個畫面。
+ vec2 center=vec2(566.,1094.);
+ vec2 q=p-center;
+ float r=length(q);
+ float radius=mix(-385.,1713.,t);
+ float peak=r-radius+27.*sin(atan(q.y,q.x)*3.+t*7.);
+ float k=exp2(-sq(peak/211.));
+ float wave=sin(peak*.047);
+ float f=rev(-347.,337.,peak);
+ vec2 ray=q/max(1.,r);
+ vec2 delta=ray*(12.*wave+7.)*k;
+ vec3 a=tex(center+rot(t*t*.099)*(q+delta)*(1.-.089*t*t),false);
+ vec3 b=tex(center+rot(-.28*sq(1.-t))*(q-delta)*(1.-.39*sq(1.-t)),true);
+ vec3 c=mix(a,b,f);
+ c+=mix(teal,pink,t)*k*(.061+.042*wave);
+ return c;
+}
+vec3 closeCanopy(vec2 p,float t){
+ // 直接取俯拍鏡頭的同一把傘。焦點自傘頂移往傘下的手，讓出畫面的邊緣呈弧形。
+ float defocus=sm(.41,.76,t);
+ vec3 a=soft(p,26.*defocus,false,.49);
+ vec3 b=soft(p,24.*rev(.49,.99,t),true,.1);
+ float x=(p.x-660.)/590.;
+ float hem=2194.-2641.*sm(.449,1.,t)-118.*sq(x)+39.*cos(5.8*x+.41);
+ float q=p.y-hem;
+ float reveal=sm(-219.,198.,q);
+ a*=mix(vec3(1.),vec3(.64,.46,.54),sm(.52,.85,t));
+ vec3 c=mix(a,b,reveal);
+ c+=peach*.078*exp2(-sq((q+56.)/60.));
+ return c;
+}
+void main(){
+ ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+ if(any(greaterThanEqual(xy,res)))return;
+ vec2 p=vec2(xy);
+ float t=pc.fade;
+ vec3 c;
+ if(t<=0.)c=pick(xy,false);
+ else if(t>=1.)c=pick(xy,true);
+ else if(pc.kind==1)c=carriage(p,t);
+ else if(pc.kind==2)c=trackLights(p,t);
+ else if(pc.kind==3)c=steam(p,t);
+ else if(pc.kind==4)c=skyline(p,t);
+ else if(pc.kind==5)c=rippleToRed(p,t);
+ else c=closeCanopy(p,t);
+ world[idx(xy)]=vec4(max(vec3(0),c),1.);
+}

@@ -1,0 +1,363 @@
+#version 450
+#include "common.glsl"
+#include "coffee.glsl"
+#include "taxi.glsl"
+vec3 sampleWorld(vec2 p){
+ p-=J;
+ ivec2 i=ivec2(floor(p));vec2 u=fract(p);
+ return mix(mix(world[idx(i)].rgb,world[idx(i+ivec2(1,0))].rgb,u.x),mix(world[idx(i+ivec2(0,1))].rgb,world[idx(i+1)].rgb,u.x),u.y);
+}
+vec3 focus(vec2 p,float radius){
+ if(radius<.55)return sampleWorld(p);
+ vec3 c=vec3(0);float weight=.0;
+ int n=pc.samples>=4?21:pc.quality>1?43:17;
+ int level=radius<7.?0:radius<15.?1:2;
+ float blend=level==0?sm(3,7,radius):level==1?sm(8,15,radius):sm(17,32,radius);
+ vec2 q=rot(float(pc.sampleIndex)*1.5236)*vec2(1,0);
+ for(int j=0;j<n;j++){
+  float r=sqrt((.5+float(j)+.33*sin(float(pc.sampleIndex)*3.57+float(j)*1.98))/float(n));
+  q=mat2(-.737369,.67549,-.67549,-.737369)*q;
+  vec2 loc=p+q*r*radius;
+  vec3 a=level==0?sampleWorld(loc):mip(loc-J,level);
+  if(blend>0.)a=mix(a,mip(loc-J,level+1),blend);
+  float w=1.+min(2.,luma(a));
+  c+=a*w;weight+=w;
+ }
+ return c/weight;
+}
+// 水珠以法線重取背景。z 為遮罩，w 為水珠表面反光
+vec4 drops(vec2 p,float cell,float seed,float speed){
+ vec2 spacing=vec2(cell,cell*(speed>0.?2.61:1.));
+ vec2 z=p/spacing;
+ z.y+=hash(vec2(floor(z.x),seed))*9.;
+ float motion=T*speed/cell;
+ z.y-=motion;
+ vec2 id=floor(z),r=h2(id+seed);
+ vec2 center=.2+.6*r;
+ float v=hash(id+seed*3.61);
+ float a=.29+.71*v*v;
+ vec2 q=(fract(z)-center)*spacing;
+ float radius=a*cell*(speed>0.?.121:.097);
+ float trail=0.;
+ if(speed>0.){
+  float meander=sin(.036*p.y+seed+id.x*17.)*cell*.019;
+  q.x+=meander;
+  q.y+=sin(motion*5.+r.y*11.)*spacing.y*.078;
+  trail=rev(radius*.22,radius*.59,abs(q.x))*range(-cell*1.05,-.5*radius,q.y)*sm(-cell,0,q.y);
+  q.y*=.58;
+ }
+ q/=radius;
+ q.x*=1.-.11*q.y;
+ float d=length(q);
+ float mask=rev(.83,1.12,d);
+ float shine=bell(q-vec2(-.28,-.56),vec2(.28,.13))+.41*bell(q-vec2(.36,.64),vec2(.5,.17));
+ return vec4(q*mask,mask+.25*trail,shine*mask+.047*trail);
+}
+// 開頭對焦在一滴掛在玻璃上的水珠。曲率使遠景翻轉，在邊緣形成亮環。
+void macroBead(inout vec3 col,vec2 p,vec2 center,float radius,float aspect,float opacity,float seed){
+ vec2 q=(p-center)/vec2(radius,radius*aspect);
+ if(abs(q.x)>2.1||q.y>2.1||q.y< -4.)return;
+ float tail=sm(.16,2.71,-q.y);
+ q.x+=.033*sin(q.y*5.7+seed+T*2.61)+tail*.11*sin(q.y*4.1+T);
+ q.x*=1.-.145*q.y+.051*sin(4.8*q.y+seed+T*.88);
+ float r=length(q);
+ float angle=atan(q.y,q.x);
+ r+=.024*sin(3.*angle+seed)*sm(.2,1.,r)+.0088*sin(7.*angle+T*1.6);
+ float z=sqrt(sat(1.-r*r));
+ float edge=pow(1.-z,2.4);
+ float aaWidth=.013+.83/max(1.,radius);
+ float mask=rev(1.-aaWidth,1.+aaWidth,r);
+ float streakMask=rev(.025,.083,abs(q.x))*.26*sm(.61,1.2,-q.y)*rev(2.2,3.71,-q.y);
+ vec2 normal=q*(.78+.32*r*r);
+ vec2 aim=seed==0.?vec2(649.-T*8.,826.):vec2(358.+156.*cos(seed*3.),866.+232.*sin(seed*6.));
+ vec2 look=aim-normal*vec2(seed==0.?371.:363.,seed==0.?921.:566.);
+ // 折回畫面邊界，避免曲面把邊緣的單一像素拉成條紋
+ look=size-abs(mod(look,2.*size)-size);
+ vec3 behind=sampleWorld(look)*.43+sampleWorld(look+vec2(-3,1))*.27+sampleWorld(look+vec2(2,3))*.3;
+ vec3 tint=vec3(.68,.87,1.08);
+ vec3 lens=behind*tint*(.94+.54*normal.y);
+ lens+=teal*.046*bell(q-vec2(.04,.41),vec2(.84,.21));
+ lens*=1.-.78*sm(.77,.99,r);
+ float rim=rev(.007,.043,abs(r-.962));
+ float band1=bell(q-vec2(-.33,-.74),vec2(.391,.189));
+ float band2=bell(q-vec2(.36,.804),vec2(.294,.109));
+ float band3=bell(q-vec2(.759,-.528),vec2(.163,.235));
+ float lineGlow=rev(.013,.04,abs(r-.857));
+ float haloEdge=rev(0.,.087,abs(r-1.039))*.43;
+ float glint=bell(q-vec2(-.424,-.766),vec2(.064,.032));
+ lens+=ice*((.16+r*.28)*rim+lineGlow*band1*.98+4.76*glint);
+ lens+=peach*(lineGlow*band2*.76+band2*.41+band3*.37);
+ lens+=ice*(band1*.18+edge*.41+band3*rim);
+ col*=1.-opacity*(haloEdge+.12*streakMask);
+ paint(lens,mask*opacity);
+ col+=teal*streakMask*.23*opacity;
+ col+=ice*.028*opacity*rev(.032,.18,abs(r-1.));
+}
+vec3 windowRain(vec2 p,float u,int s){
+ float macro=s==0?rev(.31,2.66,T):0.;
+ float push=sm(0,2.85,T);
+ float zoom=s==0?1.+u*.096+macro*4.6:1.41;
+ vec2 v=(p-vec2(540,960))/zoom;
+ if(s!=0)v=(roomPoint(p,1.66)-vec2(540.,960.))/zoom;
+ if(s==0)v+=(windowFrame(p)-p)/zoom;
+ vec4 n=drops(v,46.,5.,0.)+drops(v,21.,31.,0.)+drops(v,99.,1.,31.)+drops(v+51.,132.,67.,17.);
+ n.z=sat(n.z);
+ float focusDist=s==0?mix(13.,2.5,sm(.20,.88,u))+macro*31.:15.;
+ vec3 c=focus(p+n.xy*3.,focusDist);
+ vec3 through=sampleWorld(p-n.xy*69.+vec2(0.,39.));
+ vec3 bend=mix(through,through*1.54+teal*.07,sm(-.7,.8,n.y));
+ float f=s==0?1.-.46*macro:.57;
+ c=mix(c,bend*.87,n.z*.86*f);
+ c*=1.-.56*sm(.49,.84,length(n.xy))*f;
+ c+=n.w*(ice*.54+c*1.47+amber*.17)*f;
+ c+=teal*.021*fbm(v*.004)*(.75-.6*n.z);
+ if(s==0){
+  c*=mix(vec3(1.),vec3(.53,.64,.80),macro);
+  vec2 center=vec2(516.+132.*push+8.*sin(5.2*T),689.+243.*push+59.*T);
+  float value=rev(2.57,5.15,T);
+  float scale=15.+179.*macro*macro;
+  macroBead(c,p,center,scale,1.24+.23*sm(1.,2.1,T),value,0.);
+  if(macro>.001){
+   macroBead(c,p,center+vec2(-361.,-310.)*(.13+.87*macro),scale*.36,1.34,macro,2.3);
+   macroBead(c,p,center+vec2(327.,458.)*(.13+.87*macro),scale*.47,1.21,macro,.73);
+   macroBead(c,p,center+vec2(168.,-398.)*(.13+.87*macro),scale*.173,1.11,macro,4.2);
+  }
+ }
+ return c;
+}
+#include "atmosphere.glsl"
+// 每次撞擊都重新取樣落點。靠近水面的細沫沿拋物線散開。
+vec2 wave(vec2 p,float spacing,float speed,float seed){
+ vec2 a=p/spacing;
+ vec2 index=floor(a);
+ vec2 r=h2(index+seed);
+ float t=r.x*17.+T*speed*(.78+.45*r.y);
+ float age=fract(t);
+ vec2 hit=h2(index+seed*17.+floor(t)*.53);
+ vec2 v=fract(a)-.5-(hit-.5)*.48;
+ float d=length(v);
+ float radius=(.223+.103*hit.y)*sqrt(age);
+ float delta=d-radius;
+ float amp=(.66+.61*hit.x)*sq(1.-age);
+ float envelope=exp2(-sq(delta/(.008+.028*age)))*amp;
+ float wake=exp2(-sq((delta+.048)/.025))*amp*.23;
+ float jet=rev(.0,.019,d)*rev(.07,.23,age);
+ return vec2(cos(delta*136.),sin(delta*143.))*(envelope+wake)+vec2(jet,0);
+}
+vec3 splash(vec2 p,float scale,float seed){
+ vec2 spacing=vec2(121.,79.)*scale;
+ vec2 f=p/spacing;
+ vec2 i=floor(f);
+ float t=T*(1.25+.67*hash(i+seed*.31))+seed+hash(i+seed);
+ float age=fract(t);
+ if(age>.51)return vec3(0);
+ vec2 r=h2(i+floor(t)*3.97+seed);
+ vec2 q=(fract(f)-.5-(r-.5)*.38)*spacing;
+ float u=age*2.;
+ float y=u*(1.-u)*(-46.-28.*r.y)*scale;
+ float x=u*scale*(6.+r.x*22.);
+ vec2 tip=vec2(abs(q.x)-x,q.y-y);
+ float tiny=bell(tip,vec2(1.,1.7)*scale);
+ float mist=bell(tip+vec2(3.,-y*.36),vec2(4.,5.1)*scale);
+ float flash=bell(q,vec2(8.,1.7)*scale)*rev(.0,.33,u);
+ return mix(ice,peach,r.y)*(.6+r.x)*(.36*tiny+.029*mist+.62*flash)*rev(.4,1.,u);
+}
+// 從臉頰脫落的水珠落到水面。大水珠反彈，細沫沿各自的拋物線落回水中。
+void spray(inout vec3 col,vec2 q,float t){
+ if(t<0.||t>.72||abs(q.x)>355.||abs(q.y)>225.)return;
+ col+=ice*bell(q,vec2(42.,15.))*rev(0.,.185,t)*1.4;
+ for(int j=0;j<20;j++){
+  float index=float(j);
+  vec2 seed=h2(vec2(index,6.7));
+  float angle=2.4*index;
+  float speed=257.+237.*seed.x;
+  vec2 v=vec2(cos(angle),.53*sin(angle))*speed;
+  float up=259.+411.*seed.y;
+  float radius=1.4+2.98*seed.y;
+  if(j==0){up=779.;v=vec2(-28.,7.);radius=9.6;}
+  float delay=j==0?.043:.029*seed.x;
+  float age=max(0.,t-delay);
+  float flight=up/1465.;
+  float lift=max(0.,age*(up-1465.*age));
+  vec2 z=q-v*min(age,flight);
+  vec2 aim=z+vec2(0.,lift);
+  float factor=sm(0.,.038,age)*rev(flight-.019,flight+.007,age);
+  vec3 light=mix(ice,peach,.31+.29*cos(angle));
+  if(age<flight&&abs(aim.x)<radius*2.&&abs(aim.y)<radius*3.){
+   vec2 n=aim/vec2(radius,radius*(1.+abs(up-2930.*age)*.001));
+   float d=length(n);
+   vec3 glass=col*.63+light*(.12+.31*rev(.0,.29,abs(d-.78)));
+   glass+=light*2.41*bell(n+vec2(.37,.43),vec2(.26,.18));
+   glass+=teal*.77*bell(n-vec2(.12,.54),vec2(.41,.19));
+   paint(glass,rev(.81,1.1,d)*factor);
+  }
+  float landed=max(0.,age-flight);
+  if(landed>0.){
+   float d=length(z*vec2(1.,1.94));
+   float ring=abs(d-104.*sqrt(landed));
+   col+=light*(.29+radius*.053)*rev(.2,2.63,ring)*rev(.01,.161,landed);
+  }
+ }
+}
+vec3 water(vec2 p,float h,int s,float u){
+ float d=max(0.,p.y-h);
+ float t=T;
+ vec2 w=vec2(p.x,d*(s==7?1.64:3.35));
+ vec2 ground=vec2((p.x-540.)/(1.+d*.00074),d);
+ if(s==5||s==9){ground=pavingCoord(p,s,u,h);w=ground*vec2(1.39,6.81);}
+ vec2 ripple=wave(w,225.,1.,12.)+wave(w+vec2(513,55),373.,.71,87.)+wave(w+vec2(40,127),119.,1.36,6.)*.65;
+ if(s==7){
+  // 大水珠入水，向外傳播的同心波包
+  float age=max(0.,SONG_TIME-float(PUDDLE_IN)/30.);
+  vec2 center=vec2(560.-26.*age,1041.+22.*age);
+  vec2 delta=(p-center)*vec2(1.,1.87);
+  float l=length(delta);
+  float u=l-611.*sqrt(age+.001);
+  float envelope=exp2(-abs(u)/67.)*rev(.0,2.2,age);
+  vec2 v=vec2(cos(u*.096),sin(u*.096));
+  ripple+=v*envelope*2.74;
+  ripple+=v*exp2(-abs(u+150.)/71.)*1.64*rev(.25,2.5,age);
+  ripple+=wave(w+vec2(1031,254),624.,.49,22.)*1.58;
+  ripple*=1.+pc.hit*.29;
+  // 招牌的兩種色光交替在積水中擴散。保留第一滴落下的留白。
+  for(int i=0;i<2;i++){
+   vec4 a=beatEvent(i);
+   if(SONG_TIME-a.x>float(PUDDLE_IN)/30.+.20&&a.y>.001){
+    vec2 center=vec2((i==0?831.:247.)-age*23.,871.+337.*hash(vec2(63.,a.w)));
+    vec2 offset=(p-center)*vec2(1.,1.89);
+    float radius=length(offset);
+    float distanceToRim=radius-396.*sqrt(max(.0001,a.x));
+    float strength=(1.27+.69*a.z)*a.y*exp2(-sq(distanceToRim/65.)-a.x*1.57);
+    ripple+=strength*offset/max(radius,1.)*cos(.173*distanceToRim);
+   }
+  }
+ }
+ float scale=sm(0,211,d);
+ float n=noise(w*vec2(.019,.066)+vec2(0,t*1.44))-.5;
+ float n2=noise(w*vec2(.005,.087)+vec2(t*.96,0))-.5;
+ float n3=fbm(w*vec2(.015,.027)+vec2(t*.54,0))-.5;
+ vec2 dif=vec2(9.*n+18.*n3,46.*n2+53.*n+28.*n3)+ripple*38.;
+ vec2 q=vec2(p.x,s==7||s==9||s==5?p.y:h-d);
+ q+=dif*(s==7?.47:1.)*scale;
+ if(s==9||s==5)q.y=max(h+1.,q.y);
+ vec3 c=sampleWorld(q);
+ float blur=scale*(s==7?2.7:12.);
+ for(int j=1;j<=4;j++){
+  float offsetY=(float(j)-2.5)*blur;
+  c+=sampleWorld(q+vec2(1.8*n*offsetY,offsetY));
+ }
+ c*=.2;
+ float grit=noise(w*.54);
+ float pool=fbm(w*vec2(.0025,.004));
+ float wet=sm(.21,.445,pool+.086*grit);
+ c*=mix(.62,.38,sm(20,560,d))*(.8+.32*grit+.38*n+.61*n3);
+ if(s==7)c*=1.68;
+ if(s==5)c*=mix(.87,.73,sm(72.,295.,d));
+ if(s==9||s==5)c*=1.-.27*sm(83.,539.,d);
+ c=mix(rgb(0x141c30)*(.6+.5*grit),c,.29+.71*wet);
+ c+=ice*(.035+.14*wet)*sat(ripple.x)*(.32+.62*scale);
+ c+=max(vec3(.01),c)*ripple.y*.32;
+ if(s!=7){
+  float joint=band(mod(ground.y+53.,158.),2.)*.37;
+  float x=mod(ground.x,296.)-148.;
+  c*=1.-joint-.29*band(x,1.9);
+  c+=ice*.008*grit;
+  c+=pavement(p,w,h,d,wet,ripple,s,u)*(1.-joint);
+ }
+ c+=ice*.057*band(d,1.);
+ c+=(splash(p,1.,5.2)+splash(p,1.43,83.))*(s==7?.65:.79)*sm(0,96,d)*(.54+.37*pc.hit+.53*pc.beat);
+ if(s==7){
+  float time=max(0.,SONG_TIME-float(PUDDLE_IN)/30.);
+  spray(c,p-vec2(560.-26.*time,1041.+22.*time),time);
+ }
+ return c;
+}
+// 空鏡中的倒影。攝影機俯看近水面，雨圈沿水面擴散並折彎月牙與橋燈。
+vec3 introWater(vec2 p,float u){
+ vec2 w=(p-vec2(540.,1100.))*vec2(1.,1.58);
+ w=w*(1.-.114*smoothP(sat(u)))/(1.+w.y*.000116);
+ vec2 rings=wave(w,251.,.81,12.)+.7*wave(w+vec2(216,37),393.,.59,87.);
+ float sheen=0.;
+ for(int i=0;i<2;i++){
+  float t=SONG_TIME-(i==0?.4917:2.5167);
+  if(t<0.)continue;
+  vec2 v=w-(i==0?vec2(-90.,102.):vec2(238.,-455.));
+  float l=length(v);
+  float phase=l-432.*sqrt(t+.002);
+  float packet=exp2(-sq(phase/78.))*rev(.22,2.61,t);
+  float theta=phase*(.117-.014*t);
+  float d=sin(theta);
+  rings+=v/max(1.,l)*d*packet*2.06;
+  sheen+=packet*(.64*pow(max(.0,cos(theta)),6.)+.19*d);
+ }
+ float a=noise(w*vec2(.008,.087)+vec2(T*.64,T*1.46))-.5;
+ float b=fbm(w*vec2(.0048,.045)+vec2(.46*T,-T*.51))-.5;
+ vec2 bend=vec2(a*11.+b*21.,a*36.+b*54.)+rings*27.;
+ vec2 q=p+bend;
+ float blur=1.12+5.9*sm(410.,914.,abs(p.y-1065.))+9.*rev(.03,.57,T);
+ vec3 col=focus(q,blur)*(.73+.29*b+.22*a);
+ col*=1.-.20*rings.y;
+ col+=ice*(.085*sat(rings.x)+.101*sheen)+teal*.045*sheen;
+ col+=splash(p,1.51,17.)*.47;
+ spray(col,w*vec2(1.,.702)+vec2(90.,-71.604),SONG_TIME-.4917);
+ spray(col,(w+vec2(-238.,455.))*vec2(1.,.702),SONG_TIME-2.5167);
+ return col;
+}
+void metro(inout vec3 col,vec2 p,float u){
+ vec2 q=windowFrame(p);
+ // 車窗邊框和天花板的反射
+ vec2 z=q-vec2(549.,877.);
+ float rim=sdfR(z,vec2(525.+u*65.,731.+u*47.),98.);
+ paint(rgb(0x091324),sm(-4.,9.,rim));
+ paint(rgb(0x415667),sm(15,22,rim)*rev(25,29,rim));
+ paint(rgb(0x1c3240),sm(38,71,rim));
+ col+=teal*.072*exp2(-abs(rim-36.)/7.);
+ col+=ice*.093*rev(10,23,abs(q.y-341.-q.x*.066))*rev(-11,2,rim);
+ col+=amber*.073*rev(19,32,abs(q.y-419.-q.x*.075))*rev(-11,2,rim);
+ col+=teal*.022*rev(128,244,abs(q.x-271.));
+ paint(rgb(0x0b1828),sm(1638,1662,q.y));
+ col+=teal*.031*exp2(-abs(q.y-1671.)/24.);
+ // 扶手環的玻璃倒影
+ for(int j=0;j<2;j++){
+  vec2 h=rot(pose(SLING)[j])*(q-vec2(225.+656.*j,112.));
+  float bandH=band(h.x,12.)*range(0.,240.,h.y);
+  vec2 a=h-vec2(0.,273.);
+  float rimH=band(length(a)-62.,10.);
+  col+=vec3(.13,.154,.116)*max(bandH,rimH)*rev(-10,11,rim);
+ }
+}
+#include "portrait.glsl"
+#include "handrail.glsl"
+void main(){
+ ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+ if(any(greaterThanEqual(xy,res)))return;
+ int s=shot();float u=progress(s),h=horizon(s,u);
+ vec2 p=vec2(xy)+J;
+ vec3 col;
+ if(s==10)col=introWater(p,u);
+ else if(s==11)col=focus(p,1.+4.9*sm(1430.,1888.,p.y)+4.8*rev(.0,.19,u));
+ else if(s==12)col=focus(p,.84+3.6*sm(221.,795.,abs(p.y-926.))+8.9*sm(.84,1.09,u));
+ else if(s==0||s==3||s==4)col=windowRain(p,u,s);
+ else if(p.y>h)col=water(p,h,s,u);
+ else if(s==6||s==8)col=focus(p,lensCircle(s,u));
+ else col=sampleWorld(p);
+ if(s==0){reflection(col,p,u);vec3 frame=col;metro(frame,p,u);col=mix(col,frame,sm(.76,2.48,T));}
+ else if(s==3||s==4)cafe(col,p,s,u);
+ else{
+  if(s==2)passingCab(col,p,h);
+  vec3 illumination=atmosphere(col,p,s,u,h);
+  vec3 farRain=rainfall(p,illumination,s,h,false);
+  col+=farRain*(s==10?.44:s==11?.81:1.);
+  if(s>=10)col+=rainfall(p,illumination,s,h,true)*(s==10?.5:.89);
+  if(s==5||s==6||s==8||s==9){
+   heroine(col,p,s,u,h);
+   col-=farRain*dryZone*(1.-silhouette);
+   if(s==9){if(p.y>h)gate(col,p,true);gate(col,p,false);}
+   col+=rainfall(p,illumination,s,h,true)*(1.-dryZone);
+  }
+ }
+ vec3 sum=pc.sampleIndex==0?vec3(0):exposed[idx(xy)].rgb;
+ sum+=max(col,vec3(0))/float(pc.samples);
+ exposed[idx(xy)]=vec4(sum,1.);
+ if(pc.layer==1&&pc.sampleIndex+1==pc.samples)previous[idx(xy)]=vec4(sum,1.);
+}

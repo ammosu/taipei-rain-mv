@@ -1,0 +1,23 @@
+// 共用圖層座標與布料節點排列。所有列號以 RGBA8 像素為單位。
+#define BOOK_HEIGHT 16384
+#define PROFILE_ROW 6144
+#define SCARF_ROW 6656
+#define ARM_ROW 7500
+#define TURN_ROW 9216
+#define FRONT_ROW 10944
+#define BACK_ROW 13184
+#define KEYS_PER_FRAME 4
+#define LINKS 24
+#define PULSE (LINKS+4)
+#define ECHO_A (LINKS+5)
+#define ECHO_B (LINKS+6)
+#define WALK_BASE (LINKS+7)
+#define WALKERS 8
+#define WALK_STRIDE 7
+#define HEAD_TURN (WALK_BASE+WALKERS*WALK_STRIDE)
+#define FOLLOW_TURN (HEAD_TURN+1)
+#define CABIN (HEAD_TURN+2)
+#define SLING (HEAD_TURN+3)
+#define RIG_LENGTH (HEAD_TURN+4)
+#define BACK_HAIR 12708
+#define REACH_ROW -1050
